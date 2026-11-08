@@ -17,5 +17,13 @@ classifiers = [
     "Operating System :: OS Independent",
 ]
 dependencies = [
-    "pyzmq>=24.0.0",
+    "grpcio>=1.50",
+    "protobuf>=4.21",
+]
+
+# Plotting (plot_results) and numpy-vector / RNG-seeding support are optional.
+[project.optional-dependencies]
+plot = [
+    "matplotlib>=3.5",
+    "numpy>=1.20",
 ]
