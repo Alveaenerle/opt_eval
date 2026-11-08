@@ -27,3 +27,9 @@ plot = [
     "matplotlib>=3.5",
     "numpy>=1.20",
 ]
+test = [
+    "pytest>=7.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
