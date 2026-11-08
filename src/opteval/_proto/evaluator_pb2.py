@@ -24,7 +24,7 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x0f\x65valuator.proto\x12\x07optEval\"\x1c\n\nEvalVector\x12\x0e\n\x06values\x18\x01 \x03(\x01\">\n\nEvalResult\x12\x0e\n\x06status\x18\x01 \x01(\r\x12\r\n\x05value\x18\x02 \x01(\x01\x12\x11\n\tviolation\x18\x03 \x03(\x01\x32\x45\n\tEvaluator\x12\x38\n\x08\x45valuate\x12\x13.optEval.EvalVector\x1a\x13.optEval.EvalResult(\x01\x30\x01\x62\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x0f\x65valuator.proto\x12\x07optEval\"3\n\nEvalVector\x12\x0e\n\x06values\x18\x01 \x03(\x01\x12\x15\n\rwant_gradient\x18\x02 \x01(\x08\"P\n\nEvalResult\x12\x0e\n\x06status\x18\x01 \x01(\r\x12\r\n\x05value\x18\x02 \x01(\x01\x12\x11\n\tviolation\x18\x03 \x03(\x01\x12\x10\n\x08gradient\x18\x04 \x03(\x01\x32\x45\n\tEvaluator\x12\x38\n\x08\x45valuate\x12\x13.optEval.EvalVector\x1a\x13.optEval.EvalResult(\x01\x30\x01\x62\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -32,9 +32,9 @@ _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'evaluator_pb2', _globals)
 if not _descriptor._USE_C_DESCRIPTORS:
   DESCRIPTOR._loaded_options = None
   _globals['_EVALVECTOR']._serialized_start=28
-  _globals['_EVALVECTOR']._serialized_end=56
-  _globals['_EVALRESULT']._serialized_start=58
-  _globals['_EVALRESULT']._serialized_end=120
-  _globals['_EVALUATOR']._serialized_start=122
-  _globals['_EVALUATOR']._serialized_end=191
+  _globals['_EVALVECTOR']._serialized_end=79
+  _globals['_EVALRESULT']._serialized_start=81
+  _globals['_EVALRESULT']._serialized_end=161
+  _globals['_EVALUATOR']._serialized_start=163
+  _globals['_EVALUATOR']._serialized_end=232
 # @@protoc_insertion_point(module_scope)

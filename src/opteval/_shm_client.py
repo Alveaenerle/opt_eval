@@ -61,6 +61,7 @@ class ShmEvalClient:
         self._session_buf: Optional[mmap.mmap] = None
         self._session_path: Optional[str] = None
         self._session: Optional[proto.SessionRegion] = None
+        self._session_fd: Optional[int] = None
 
     # -- session lifecycle ---------------------------------------------------
 
@@ -124,7 +125,11 @@ class ShmEvalClient:
 
         self._session_path = f"/dev/shm/{session_name}"
         sess_buf, sess_fd = _open_and_map(self._session_path, proto.SESSION_SIZE, create=False)
-        os.close(sess_fd)
+        # Hold a shared lock on the session file for the whole session. The
+        # server probes it with LOCK_EX|LOCK_NB; if this process dies the lock
+        # drops and the server reclaims the session instead of spinning.
+        fcntl.flock(sess_fd, fcntl.LOCK_SH)
+        self._session_fd = sess_fd
         self._session_buf = sess_buf
         self._session = proto.SessionRegion.from_buffer(sess_buf)
         return self
@@ -132,6 +137,12 @@ class ShmEvalClient:
     def __exit__(self, exc_type, exc_val, exc_tb):
         if self._session is not None:
             self._session.shutdown = 1
+            # Wait (bounded) for the server to flush the run log and ack, so a
+            # GetPlotData issued right after this sees a complete run (A9).
+            deadline = time.monotonic() + self.connect_timeout
+            while (self._session.closed_ack == 0
+                   and time.monotonic() < deadline):
+                time.sleep(0)
         # Drop the ctypes view before closing the underlying buffer.
         self._session = None
         if self._session_buf is not None:
@@ -149,10 +160,23 @@ class ShmEvalClient:
                 except BufferError:
                     pass
             self._session_buf = None
+        if self._session_fd is not None:
+            try:
+                fcntl.flock(self._session_fd, fcntl.LOCK_UN)
+            except OSError:
+                pass
+            os.close(self._session_fd)
+            self._session_fd = None
 
     # -- one evaluation ------------------------------------------------------
 
-    def evaluate(self, vector) -> float:
+    def evaluate(self, vector, gradient: bool = False):
+        """Evaluate one point; see :meth:`opteval.EvalClient.evaluate`.
+
+        With ``gradient=True`` returns ``(value, grad)`` where ``grad`` is the
+        gradient list, or ``None`` when unavailable (plugin exposes none, or
+        the point was out of bounds).
+        """
         if hasattr(vector, "tolist"):
             vector = vector.tolist()
         n = len(vector)
@@ -163,6 +187,7 @@ class ShmEvalClient:
         # Write request payload first, then publish via request_ready=1.
         sess = self._session
         sess.dim = n
+        sess.want_gradient = 1 if gradient else 0
         # ctypes array slice assign is the fast path; falls back to a per-element
         # loop only for general iterables.
         try:
@@ -178,6 +203,7 @@ class ShmEvalClient:
 
         status = sess.status
         value = sess.value
+        grad = list(sess.gradient[:n]) if (gradient and sess.has_gradient) else None
         sess.response_ready = 0
 
         if status & DIMENSION_MISMATCH:
@@ -190,8 +216,9 @@ class ShmEvalClient:
             # On OOB the server fills `violation[:dim]` with the per-coordinate
             # distance outside the box (all zeros if the plugin has no bounds).
             violation = list(sess.violation[:n])
-            return self.penalty_handler(vector, violation)
-        return value
+            penalty = self.penalty_handler(vector, violation)
+            return (penalty, None) if gradient else penalty
+        return (value, grad) if gradient else value
 
-    def __call__(self, vector) -> float:
-        return self.evaluate(vector)
+    def __call__(self, vector, gradient: bool = False):
+        return self.evaluate(vector, gradient=gradient)

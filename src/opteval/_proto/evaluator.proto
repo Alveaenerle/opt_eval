@@ -11,6 +11,10 @@ service Evaluator {
 
 message EvalVector {
     repeated double values = 1;
+    // Ask the evaluator to also return the objective's gradient at this point.
+    // Honored only for in-bounds points whose plugin exposes an analytic
+    // gradient; otherwise the response gradient is left empty.
+    bool want_gradient = 2;
 }
 
 message EvalResult {
@@ -21,4 +25,8 @@ message EvalResult {
     // outside the plugin's box (0 where in-bounds). Populated only when status
     // has OUT_OF_BOUND_VIOLATION set; empty when the plugin exposes no bounds.
     repeated double violation = 3;
+    // Objective gradient at the evaluated point. Populated only when the
+    // request set want_gradient, the point was in-bounds, and the plugin
+    // exposes get_gradient; empty otherwise.
+    repeated double gradient = 4;
 }

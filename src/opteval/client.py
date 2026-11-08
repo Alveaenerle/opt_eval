@@ -166,10 +166,19 @@ class EvalClient:
 
     # -- one evaluation ------------------------------------------------------
 
-    def evaluate(self, vector) -> float:
+    def evaluate(self, vector, gradient: bool = False):
+        """Evaluate one point.
+
+        With ``gradient=False`` (default) returns the objective value (or the
+        penalty for an out-of-bounds point). With ``gradient=True`` returns a
+        ``(value, grad)`` tuple, where ``grad`` is the objective gradient as a
+        list, or ``None`` when it is unavailable (plugin exposes no gradient,
+        or the point was out of bounds).
+        """
         if hasattr(vector, "tolist"):
             vector = vector.tolist()
-        req = evaluator_pb2.EvalVector(values=list(vector))
+        req = evaluator_pb2.EvalVector(values=list(vector),
+                                       want_gradient=bool(gradient))
         assert self._send_q is not None and self._results is not None
         self._send_q.put(req)
         try:
@@ -189,12 +198,16 @@ class EvalClient:
         if status & OUT_OF_BOUND_VIOLATION:
             # On an OOB result the server fills `violation` with the
             # per-coordinate distance outside the box (empty if the plugin
-            # exposes no bounds).
-            return self.penalty_handler(vector, list(result.violation))
+            # exposes no bounds). No gradient outside the feasible region.
+            value = self.penalty_handler(vector, list(result.violation))
+            return (value, None) if gradient else value
+        if gradient:
+            grad = list(result.gradient) if result.gradient else None
+            return result.value, grad
         return result.value
 
-    def __call__(self, vector) -> float:
-        return self.evaluate(vector)
+    def __call__(self, vector, gradient: bool = False):
+        return self.evaluate(vector, gradient=gradient)
 
 
 # -- session id + transport -------------------------------------------------

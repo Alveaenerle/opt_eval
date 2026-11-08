@@ -36,15 +36,18 @@ class ConnectRegion(ctypes.Structure):
 
 class SessionRegion(ctypes.Structure):
     _fields_ = [
-        ("request_ready", ctypes.c_uint32),
-        ("response_ready", ctypes.c_uint32),
-        ("shutdown", ctypes.c_uint32),
-        ("dim", ctypes.c_uint32),
-        ("status", ctypes.c_uint32),
-        ("_pad0", ctypes.c_uint32),
+        ("request_ready", ctypes.c_uint32),   # client -> server
+        ("response_ready", ctypes.c_uint32),  # server -> client
+        ("shutdown", ctypes.c_uint32),        # client -> server: close session
+        ("closed_ack", ctypes.c_uint32),      # server -> client: log flushed
+        ("dim", ctypes.c_uint32),             # request: # doubles in values
+        ("want_gradient", ctypes.c_uint32),   # request: 1 = also return gradient
+        ("status", ctypes.c_uint32),          # response: status bitmask
+        ("has_gradient", ctypes.c_uint32),    # response: 1 = gradient filled
         ("value", ctypes.c_double),
         ("values", ctypes.c_double * MAX_DIM),
         ("violation", ctypes.c_double * MAX_DIM),
+        ("gradient", ctypes.c_double * MAX_DIM),
     ]
 
 
