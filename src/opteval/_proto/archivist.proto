@@ -1,0 +1,101 @@
+syntax = "proto3";
+
+package optEval;
+
+// Historical-data service. Evaluator streams log entries into LogEvaluations;
+// external clients fetch traces via GetPlotData.
+service Archivist {
+    // Mint a fresh, unique eval-id. The Archivist owns id generation so
+    // independent client runs never collide; the id is handed back to the
+    // caller and then used as session metadata on every Evaluate stream.
+    rpc CreateSession(CreateSessionRequest) returns (SessionId);
+    // Session ids (eval-id, plugin-id) travel in client metadata.
+    rpc LogEvaluations(stream LogValue) returns (LogAck);
+    rpc GetPlotData(PlotRequest) returns (PlotData);
+    // List stored sessions (one per results/<eval_id>/ directory) and the
+    // plugins each holds, so a viewer can populate an eval-id checklist
+    // without scanning the filesystem itself.
+    rpc ListSessions(ListSessionsRequest) returns (SessionList);
+}
+
+message ListSessionsRequest {}
+
+message SessionInfo {
+    string eval_id = 1;
+    repeated string plugins = 2;  // plugin ids with stored runs
+}
+
+message SessionList {
+    repeated SessionInfo sessions = 1;
+}
+
+message CreateSessionRequest {
+    // Optional human-readable prefix; empty => "eval".
+    string prefix = 1;
+}
+
+message SessionId {
+    string eval_id = 1;
+}
+
+message LogValue {
+    double value = 1;
+}
+
+message LogAck {
+    uint64 count = 1;
+}
+
+// Per-plugin plot selection plus the rendering knobs carried by the client's
+// ConvergencePlot / ECDFPlot objects. Fields default to server behaviour when
+// left at their proto3 zero value (0 windows => 200; empty percentiles =>
+// the built-in tail-dense set).
+message PlotSpec {
+    string plugin_id = 1;
+    bool include_convergence = 2;
+    bool include_ecdf = 3;
+
+    // ConvergencePlot knobs.
+    int32 convergence_windows = 4;     // curve resolution; 0 => server default
+    bool convergence_log_scale = 5;    // render hint (y-axis log)
+    string convergence_label = 6;      // legend label override
+
+    // ECDFPlot knobs.
+    repeated double ecdf_percentiles = 7;  // explicit sample points; empty => default
+    bool ecdf_log_scale = 8;               // render hint (value-axis log)
+    string ecdf_label = 9;                 // legend label override
+    bool ecdf_value_range = 10;            // whether value_min/value_max apply
+    double ecdf_value_min = 11;            // value-axis lower bound
+    double ecdf_value_max = 12;            // value-axis upper bound
+}
+
+message PlotRequest {
+    string eval_id = 1;
+    // Empty => return every plugin in the session with BOTH panels.
+    // Otherwise, only the listed plugins are returned, each constrained
+    // to the flags in its PlotSpec.
+    repeated PlotSpec plugins = 2;
+}
+
+// Compressed window-mean point on the best-so-far convergence trajectory.
+// Time-series only; never derived from the same data as EcdfPoint.
+message ConvergencePoint {
+    int32 x = 1;     // evaluation index at the end of the window
+    double mean = 2; // mean of best-so-far within that window
+}
+
+// Single percentile sample on the value-distribution ECDF.
+// Distribution-only; never derived from the same data as ConvergencePoint.
+message EcdfPoint {
+    double percentile = 1;  // in [0, 1]
+    double value = 2;
+}
+
+message PluginPlot {
+    repeated ConvergencePoint convergence = 1;
+    repeated EcdfPoint ecdf = 2;
+}
+
+message PlotData {
+    map<string, PluginPlot> plugins = 1;
+}

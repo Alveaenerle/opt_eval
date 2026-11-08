@@ -1,3 +1,35 @@
-from .client import EvalClient, run_suite
+from ._shm_client import ShmEvalClient
+from .client import (
+    BoundsPenalty,
+    ConvergencePlot,
+    ECDFPlot,
+    EvalClient,
+    FlatPenalty,
+    Problem,
+    QuadraticPenalty,
+    ViolationPenalty,
+    create_session,
+    detect_transport,
+    fetch_plot_data,
+    list_sessions,
+    plot_results,
+    run_suite,
+)
 
-__all__ = ["EvalClient", "run_suite"]
+__all__ = [
+    "BoundsPenalty",
+    "ConvergencePlot",
+    "ECDFPlot",
+    "EvalClient",
+    "FlatPenalty",
+    "Problem",
+    "QuadraticPenalty",
+    "ViolationPenalty",
+    "ShmEvalClient",
+    "create_session",
+    "detect_transport",
+    "fetch_plot_data",
+    "list_sessions",
+    "plot_results",
+    "run_suite",
+]

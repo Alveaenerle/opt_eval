@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package optEval;
+
+// Black-box evaluator service. One Evaluate() call == one session.
+// Session identifiers (eval-id, plugin-id) are sent as gRPC client metadata
+// at stream init so the wire payloads carry only the data being evaluated.
+service Evaluator {
+    rpc Evaluate(stream EvalVector) returns (stream EvalResult);
+}
+
+message EvalVector {
+    repeated double values = 1;
+}
+
+message EvalResult {
+    // Bitmask of eval::StatusFlag in src/evaluator/evaluator.hpp.
+    uint32 status = 1;
+    double value = 2;
+    // Per-coordinate boundary-violation distance: how far each coordinate lies
+    // outside the plugin's box (0 where in-bounds). Populated only when status
+    // has OUT_OF_BOUND_VIOLATION set; empty when the plugin exposes no bounds.
+    repeated double violation = 3;
+}
