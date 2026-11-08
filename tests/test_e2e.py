@@ -91,6 +91,31 @@ def test_run_suite_and_plot_data(server):
     assert len(pp.ecdf) > 0
 
 
+def test_gradient_available(server):
+    eid = oe.create_session(archivist_address=server.archivist_addr)
+    x = [1.0, -2.0, 3.0, 0.5, -0.5, 2.0, -1.0, 4.0, -3.0, 0.0]
+    with server.make_client(SPHERE, eval_id=eid) as c:
+        val, grad = c.evaluate(x, gradient=True)
+    assert val == sum(v * v for v in x)
+    assert grad == [2.0 * v for v in x]   # d/dx_i sum(x^2) = 2 x_i
+
+
+def test_gradient_unavailable_plugin(server):
+    # f2.so exposes no get_gradient -> grad is None, value still returned.
+    eid = oe.create_session(archivist_address=server.archivist_addr)
+    with server.make_client("f2.so", eval_id=eid) as c:
+        val, grad = c.evaluate([0.1] * 10, gradient=True)
+    assert isinstance(val, float)
+    assert grad is None
+
+
+def test_gradient_not_requested_returns_scalar(server):
+    eid = oe.create_session(archivist_address=server.archivist_addr)
+    with server.make_client(SPHERE, eval_id=eid) as c:
+        out = c.evaluate([1.0] * 10)             # gradient=False default
+    assert out == 10.0
+
+
 def test_list_sessions(server):
     eid = oe.create_session(prefix="ls", archivist_address=server.archivist_addr)
     with server.make_client(SPHERE, eval_id=eid) as c:
