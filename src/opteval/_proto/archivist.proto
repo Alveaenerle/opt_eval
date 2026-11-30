@@ -9,20 +9,23 @@ service Archivist {
     // independent client runs never collide; the id is handed back to the
     // caller and then used as session metadata on every Evaluate stream.
     rpc CreateSession(CreateSessionRequest) returns (SessionId);
-    // Session ids (eval-id, plugin-id) travel in client metadata.
+    // Session ids (eval-id, problem-id) travel in client metadata.
     rpc LogEvaluations(stream LogValue) returns (LogAck);
     rpc GetPlotData(PlotRequest) returns (PlotData);
     // List stored sessions (one per results/<eval_id>/ directory) and the
     // plugins each holds, so a viewer can populate an eval-id checklist
     // without scanning the filesystem itself.
     rpc ListSessions(ListSessionsRequest) returns (SessionList);
+    // Compare two sessions problem by problem with a two-sided Mann-Whitney U
+    // test on the final result of each complete run.
+    rpc CompareSessions(CompareRequest) returns (Comparison);
 }
 
 message ListSessionsRequest {}
 
 message SessionInfo {
     string eval_id = 1;
-    repeated string plugins = 2;  // plugin ids with stored runs
+    repeated string problems = 2;  // problem ids with stored runs
 }
 
 message SessionList {
@@ -39,19 +42,28 @@ message SessionId {
 }
 
 message LogValue {
-    double value = 1;
+    double value = 1;       // one value (used when `values` is empty)
+    // A batch of consecutive values. The Evaluator sends values in batches so
+    // that archiving does not cost one message per evaluation; `value` is
+    // ignored when this is non-empty.
+    repeated double values = 3;
+    // End-of-run marker (values ignored). The Evaluator sends it last, and only
+    // when the client closed its session cleanly. A stream that ends without it
+    // (client crash, disconnect, server shutdown, logging failure) is stored as
+    // an incomplete run and left out of plot aggregation.
+    bool end_of_run = 2;
 }
 
 message LogAck {
-    uint64 count = 1;
+    uint64 count = 1;  // values persisted (end-of-run marker not counted)
 }
 
-// Per-plugin plot selection plus the rendering knobs carried by the client's
+// Per-problem plot selection plus the rendering knobs carried by the client's
 // ConvergencePlot / ECDFPlot objects. Fields default to server behaviour when
 // left at their proto3 zero value (0 windows => 200; empty percentiles =>
 // the built-in tail-dense set).
 message PlotSpec {
-    string plugin_id = 1;
+    string problem_id = 1;
     bool include_convergence = 2;
     bool include_ecdf = 3;
 
@@ -71,10 +83,10 @@ message PlotSpec {
 
 message PlotRequest {
     string eval_id = 1;
-    // Empty => return every plugin in the session with BOTH panels.
-    // Otherwise, only the listed plugins are returned, each constrained
+    // Empty => return every problem in the session with BOTH panels.
+    // Otherwise, only the listed problems are returned, each constrained
     // to the flags in its PlotSpec.
-    repeated PlotSpec plugins = 2;
+    repeated PlotSpec problems = 2;
 }
 
 // Compressed window-mean point on the best-so-far convergence trajectory.
@@ -91,11 +103,65 @@ message EcdfPoint {
     double value = 2;
 }
 
-message PluginPlot {
+// One step of the runtime ECDF: the share of (run, target) pairs reached
+// within `evaluations` evaluations. Targets are optimum + 10^e for
+// e = 2, 1.8, ..., -8 (51 targets).
+message RuntimePoint {
+    double evaluations = 1;
+    double fraction = 2;  // in [0, 1]
+}
+
+// Fixed-target summary for the target optimum + precision.
+message TargetStat {
+    double precision = 1;
+    uint32 runs_reached = 2;
+    // Expected running time: evaluations spent by all runs (until the target,
+    // or until the end for runs that missed it) per run that reached it.
+    // 0 when no run reached the target.
+    double ert = 3;
+}
+
+message ProblemPlot {
     repeated ConvergencePoint convergence = 1;
     repeated EcdfPoint ecdf = 2;
+    // Runs aggregated into the panels above, and runs left out because their
+    // manifest does not say "complete" (interrupted or still in progress).
+    uint32 runs_used = 3;
+    uint32 runs_skipped = 4;
+    // Fixed-target view; empty when the problem does not declare its optimum.
+    repeated RuntimePoint runtime_ecdf = 5;
+    repeated TargetStat targets = 6;
+    // Problem metadata recorded with the runs.
+    string name = 7;
+    bool has_optimum = 8;
+    double optimum = 9;
 }
 
 message PlotData {
-    map<string, PluginPlot> plugins = 1;
+    map<string, ProblemPlot> problems = 1;
+}
+
+message CompareRequest {
+    string eval_id_a = 1;
+    string eval_id_b = 2;
+}
+
+// Two-sided Mann-Whitney U test for one problem present in both sessions. The
+// samples are the final results of the complete runs: the best value each run
+// reached. Lower is better (minimisation).
+message ProblemComparison {
+    uint32 runs_a = 1;
+    uint32 runs_b = 2;
+    double median_a = 3;
+    double median_b = 4;
+    // Pairs (a, b) with a < b, ties counted as 1/2; u / (runs_a * runs_b)
+    // estimates the probability that a run of A ends better than a run of B.
+    double u = 5;
+    double p_value = 6;
+    bool exact = 7;  // exact null distribution; false => normal approximation
+}
+
+message Comparison {
+    // Only problems with at least one complete run in both sessions.
+    map<string, ProblemComparison> problems = 1;
 }

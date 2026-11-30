@@ -3,7 +3,7 @@ syntax = "proto3";
 package optEval;
 
 // Black-box evaluator service. One Evaluate() call == one session.
-// Session identifiers (eval-id, plugin-id) are sent as gRPC client metadata
+// Session identifiers (eval-id, problem-id) are sent as gRPC client metadata
 // at stream init so the wire payloads carry only the data being evaluated.
 service Evaluator {
     rpc Evaluate(stream EvalVector) returns (stream EvalResult);

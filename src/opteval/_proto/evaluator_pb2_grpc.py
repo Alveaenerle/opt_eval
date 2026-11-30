@@ -27,7 +27,7 @@ if _version_not_supported:
 
 class EvaluatorStub(object):
     """Black-box evaluator service. One Evaluate() call == one session.
-    Session identifiers (eval-id, plugin-id) are sent as gRPC client metadata
+    Session identifiers (eval-id, problem-id) are sent as gRPC client metadata
     at stream init so the wire payloads carry only the data being evaluated.
     """
 
@@ -46,7 +46,7 @@ class EvaluatorStub(object):
 
 class EvaluatorServicer(object):
     """Black-box evaluator service. One Evaluate() call == one session.
-    Session identifiers (eval-id, plugin-id) are sent as gRPC client metadata
+    Session identifiers (eval-id, problem-id) are sent as gRPC client metadata
     at stream init so the wire payloads carry only the data being evaluated.
     """
 
@@ -74,7 +74,7 @@ def add_EvaluatorServicer_to_server(servicer, server):
  # This class is part of an EXPERIMENTAL API.
 class Evaluator(object):
     """Black-box evaluator service. One Evaluate() call == one session.
-    Session identifiers (eval-id, plugin-id) are sent as gRPC client metadata
+    Session identifiers (eval-id, problem-id) are sent as gRPC client metadata
     at stream init so the wire payloads carry only the data being evaluated.
     """
 

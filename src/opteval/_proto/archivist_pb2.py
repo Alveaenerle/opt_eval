@@ -24,43 +24,57 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x0f\x61rchivist.proto\x12\x07optEval\"\x15\n\x13ListSessionsRequest\"/\n\x0bSessionInfo\x12\x0f\n\x07\x65val_id\x18\x01 \x01(\t\x12\x0f\n\x07plugins\x18\x02 \x03(\t\"5\n\x0bSessionList\x12&\n\x08sessions\x18\x01 \x03(\x0b\x32\x14.optEval.SessionInfo\"&\n\x14\x43reateSessionRequest\x12\x0e\n\x06prefix\x18\x01 \x01(\t\"\x1c\n\tSessionId\x12\x0f\n\x07\x65val_id\x18\x01 \x01(\t\"\x19\n\x08LogValue\x12\r\n\x05value\x18\x01 \x01(\x01\"\x17\n\x06LogAck\x12\r\n\x05\x63ount\x18\x01 \x01(\x04\"\xb7\x02\n\x08PlotSpec\x12\x11\n\tplugin_id\x18\x01 \x01(\t\x12\x1b\n\x13include_convergence\x18\x02 \x01(\x08\x12\x14\n\x0cinclude_ecdf\x18\x03 \x01(\x08\x12\x1b\n\x13\x63onvergence_windows\x18\x04 \x01(\x05\x12\x1d\n\x15\x63onvergence_log_scale\x18\x05 \x01(\x08\x12\x19\n\x11\x63onvergence_label\x18\x06 \x01(\t\x12\x18\n\x10\x65\x63\x64\x66_percentiles\x18\x07 \x03(\x01\x12\x16\n\x0e\x65\x63\x64\x66_log_scale\x18\x08 \x01(\x08\x12\x12\n\necdf_label\x18\t \x01(\t\x12\x18\n\x10\x65\x63\x64\x66_value_range\x18\n \x01(\x08\x12\x16\n\x0e\x65\x63\x64\x66_value_min\x18\x0b \x01(\x01\x12\x16\n\x0e\x65\x63\x64\x66_value_max\x18\x0c \x01(\x01\"B\n\x0bPlotRequest\x12\x0f\n\x07\x65val_id\x18\x01 \x01(\t\x12\"\n\x07plugins\x18\x02 \x03(\x0b\x32\x11.optEval.PlotSpec\"+\n\x10\x43onvergencePoint\x12\t\n\x01x\x18\x01 \x01(\x05\x12\x0c\n\x04mean\x18\x02 \x01(\x01\".\n\tEcdfPoint\x12\x12\n\npercentile\x18\x01 \x01(\x01\x12\r\n\x05value\x18\x02 \x01(\x01\"^\n\nPluginPlot\x12.\n\x0b\x63onvergence\x18\x01 \x03(\x0b\x32\x19.optEval.ConvergencePoint\x12 \n\x04\x65\x63\x64\x66\x18\x02 \x03(\x0b\x32\x12.optEval.EcdfPoint\"\x80\x01\n\x08PlotData\x12/\n\x07plugins\x18\x01 \x03(\x0b\x32\x1e.optEval.PlotData.PluginsEntry\x1a\x43\n\x0cPluginsEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\"\n\x05value\x18\x02 \x01(\x0b\x32\x13.optEval.PluginPlot:\x02\x38\x01\x32\x83\x02\n\tArchivist\x12\x42\n\rCreateSession\x12\x1d.optEval.CreateSessionRequest\x1a\x12.optEval.SessionId\x12\x36\n\x0eLogEvaluations\x12\x11.optEval.LogValue\x1a\x0f.optEval.LogAck(\x01\x12\x36\n\x0bGetPlotData\x12\x14.optEval.PlotRequest\x1a\x11.optEval.PlotData\x12\x42\n\x0cListSessions\x12\x1c.optEval.ListSessionsRequest\x1a\x14.optEval.SessionListb\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x0f\x61rchivist.proto\x12\x07optEval\"\x15\n\x13ListSessionsRequest\"0\n\x0bSessionInfo\x12\x0f\n\x07\x65val_id\x18\x01 \x01(\t\x12\x10\n\x08problems\x18\x02 \x03(\t\"5\n\x0bSessionList\x12&\n\x08sessions\x18\x01 \x03(\x0b\x32\x14.optEval.SessionInfo\"&\n\x14\x43reateSessionRequest\x12\x0e\n\x06prefix\x18\x01 \x01(\t\"\x1c\n\tSessionId\x12\x0f\n\x07\x65val_id\x18\x01 \x01(\t\"=\n\x08LogValue\x12\r\n\x05value\x18\x01 \x01(\x01\x12\x0e\n\x06values\x18\x03 \x03(\x01\x12\x12\n\nend_of_run\x18\x02 \x01(\x08\"\x17\n\x06LogAck\x12\r\n\x05\x63ount\x18\x01 \x01(\x04\"\xb8\x02\n\x08PlotSpec\x12\x12\n\nproblem_id\x18\x01 \x01(\t\x12\x1b\n\x13include_convergence\x18\x02 \x01(\x08\x12\x14\n\x0cinclude_ecdf\x18\x03 \x01(\x08\x12\x1b\n\x13\x63onvergence_windows\x18\x04 \x01(\x05\x12\x1d\n\x15\x63onvergence_log_scale\x18\x05 \x01(\x08\x12\x19\n\x11\x63onvergence_label\x18\x06 \x01(\t\x12\x18\n\x10\x65\x63\x64\x66_percentiles\x18\x07 \x03(\x01\x12\x16\n\x0e\x65\x63\x64\x66_log_scale\x18\x08 \x01(\x08\x12\x12\n\necdf_label\x18\t \x01(\t\x12\x18\n\x10\x65\x63\x64\x66_value_range\x18\n \x01(\x08\x12\x16\n\x0e\x65\x63\x64\x66_value_min\x18\x0b \x01(\x01\x12\x16\n\x0e\x65\x63\x64\x66_value_max\x18\x0c \x01(\x01\"C\n\x0bPlotRequest\x12\x0f\n\x07\x65val_id\x18\x01 \x01(\t\x12#\n\x08problems\x18\x02 \x03(\x0b\x32\x11.optEval.PlotSpec\"+\n\x10\x43onvergencePoint\x12\t\n\x01x\x18\x01 \x01(\x05\x12\x0c\n\x04mean\x18\x02 \x01(\x01\".\n\tEcdfPoint\x12\x12\n\npercentile\x18\x01 \x01(\x01\x12\r\n\x05value\x18\x02 \x01(\x01\"5\n\x0cRuntimePoint\x12\x13\n\x0b\x65valuations\x18\x01 \x01(\x01\x12\x10\n\x08\x66raction\x18\x02 \x01(\x01\"B\n\nTargetStat\x12\x11\n\tprecision\x18\x01 \x01(\x01\x12\x14\n\x0cruns_reached\x18\x02 \x01(\r\x12\x0b\n\x03\x65rt\x18\x03 \x01(\x01\"\x8f\x02\n\x0bProblemPlot\x12.\n\x0b\x63onvergence\x18\x01 \x03(\x0b\x32\x19.optEval.ConvergencePoint\x12 \n\x04\x65\x63\x64\x66\x18\x02 \x03(\x0b\x32\x12.optEval.EcdfPoint\x12\x11\n\truns_used\x18\x03 \x01(\r\x12\x14\n\x0cruns_skipped\x18\x04 \x01(\r\x12+\n\x0cruntime_ecdf\x18\x05 \x03(\x0b\x32\x15.optEval.RuntimePoint\x12$\n\x07targets\x18\x06 \x03(\x0b\x32\x13.optEval.TargetStat\x12\x0c\n\x04name\x18\x07 \x01(\t\x12\x13\n\x0bhas_optimum\x18\x08 \x01(\x08\x12\x0f\n\x07optimum\x18\t \x01(\x01\"\x84\x01\n\x08PlotData\x12\x31\n\x08problems\x18\x01 \x03(\x0b\x32\x1f.optEval.PlotData.ProblemsEntry\x1a\x45\n\rProblemsEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12#\n\x05value\x18\x02 \x01(\x0b\x32\x14.optEval.ProblemPlot:\x02\x38\x01\"6\n\x0e\x43ompareRequest\x12\x11\n\teval_id_a\x18\x01 \x01(\t\x12\x11\n\teval_id_b\x18\x02 \x01(\t\"\x82\x01\n\x11ProblemComparison\x12\x0e\n\x06runs_a\x18\x01 \x01(\r\x12\x0e\n\x06runs_b\x18\x02 \x01(\r\x12\x10\n\x08median_a\x18\x03 \x01(\x01\x12\x10\n\x08median_b\x18\x04 \x01(\x01\x12\t\n\x01u\x18\x05 \x01(\x01\x12\x0f\n\x07p_value\x18\x06 \x01(\x01\x12\r\n\x05\x65xact\x18\x07 \x01(\x08\"\x8e\x01\n\nComparison\x12\x33\n\x08problems\x18\x01 \x03(\x0b\x32!.optEval.Comparison.ProblemsEntry\x1aK\n\rProblemsEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12)\n\x05value\x18\x02 \x01(\x0b\x32\x1a.optEval.ProblemComparison:\x02\x38\x01\x32\xc4\x02\n\tArchivist\x12\x42\n\rCreateSession\x12\x1d.optEval.CreateSessionRequest\x1a\x12.optEval.SessionId\x12\x36\n\x0eLogEvaluations\x12\x11.optEval.LogValue\x1a\x0f.optEval.LogAck(\x01\x12\x36\n\x0bGetPlotData\x12\x14.optEval.PlotRequest\x1a\x11.optEval.PlotData\x12\x42\n\x0cListSessions\x12\x1c.optEval.ListSessionsRequest\x1a\x14.optEval.SessionList\x12?\n\x0f\x43ompareSessions\x12\x17.optEval.CompareRequest\x1a\x13.optEval.Comparisonb\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
 _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'archivist_pb2', _globals)
 if not _descriptor._USE_C_DESCRIPTORS:
   DESCRIPTOR._loaded_options = None
-  _globals['_PLOTDATA_PLUGINSENTRY']._loaded_options = None
-  _globals['_PLOTDATA_PLUGINSENTRY']._serialized_options = b'8\001'
+  _globals['_PLOTDATA_PROBLEMSENTRY']._loaded_options = None
+  _globals['_PLOTDATA_PROBLEMSENTRY']._serialized_options = b'8\001'
+  _globals['_COMPARISON_PROBLEMSENTRY']._loaded_options = None
+  _globals['_COMPARISON_PROBLEMSENTRY']._serialized_options = b'8\001'
   _globals['_LISTSESSIONSREQUEST']._serialized_start=28
   _globals['_LISTSESSIONSREQUEST']._serialized_end=49
   _globals['_SESSIONINFO']._serialized_start=51
-  _globals['_SESSIONINFO']._serialized_end=98
-  _globals['_SESSIONLIST']._serialized_start=100
-  _globals['_SESSIONLIST']._serialized_end=153
-  _globals['_CREATESESSIONREQUEST']._serialized_start=155
-  _globals['_CREATESESSIONREQUEST']._serialized_end=193
-  _globals['_SESSIONID']._serialized_start=195
-  _globals['_SESSIONID']._serialized_end=223
-  _globals['_LOGVALUE']._serialized_start=225
-  _globals['_LOGVALUE']._serialized_end=250
-  _globals['_LOGACK']._serialized_start=252
-  _globals['_LOGACK']._serialized_end=275
-  _globals['_PLOTSPEC']._serialized_start=278
-  _globals['_PLOTSPEC']._serialized_end=589
-  _globals['_PLOTREQUEST']._serialized_start=591
-  _globals['_PLOTREQUEST']._serialized_end=657
-  _globals['_CONVERGENCEPOINT']._serialized_start=659
-  _globals['_CONVERGENCEPOINT']._serialized_end=702
-  _globals['_ECDFPOINT']._serialized_start=704
-  _globals['_ECDFPOINT']._serialized_end=750
-  _globals['_PLUGINPLOT']._serialized_start=752
-  _globals['_PLUGINPLOT']._serialized_end=846
-  _globals['_PLOTDATA']._serialized_start=849
-  _globals['_PLOTDATA']._serialized_end=977
-  _globals['_PLOTDATA_PLUGINSENTRY']._serialized_start=910
-  _globals['_PLOTDATA_PLUGINSENTRY']._serialized_end=977
-  _globals['_ARCHIVIST']._serialized_start=980
-  _globals['_ARCHIVIST']._serialized_end=1239
+  _globals['_SESSIONINFO']._serialized_end=99
+  _globals['_SESSIONLIST']._serialized_start=101
+  _globals['_SESSIONLIST']._serialized_end=154
+  _globals['_CREATESESSIONREQUEST']._serialized_start=156
+  _globals['_CREATESESSIONREQUEST']._serialized_end=194
+  _globals['_SESSIONID']._serialized_start=196
+  _globals['_SESSIONID']._serialized_end=224
+  _globals['_LOGVALUE']._serialized_start=226
+  _globals['_LOGVALUE']._serialized_end=287
+  _globals['_LOGACK']._serialized_start=289
+  _globals['_LOGACK']._serialized_end=312
+  _globals['_PLOTSPEC']._serialized_start=315
+  _globals['_PLOTSPEC']._serialized_end=627
+  _globals['_PLOTREQUEST']._serialized_start=629
+  _globals['_PLOTREQUEST']._serialized_end=696
+  _globals['_CONVERGENCEPOINT']._serialized_start=698
+  _globals['_CONVERGENCEPOINT']._serialized_end=741
+  _globals['_ECDFPOINT']._serialized_start=743
+  _globals['_ECDFPOINT']._serialized_end=789
+  _globals['_RUNTIMEPOINT']._serialized_start=791
+  _globals['_RUNTIMEPOINT']._serialized_end=844
+  _globals['_TARGETSTAT']._serialized_start=846
+  _globals['_TARGETSTAT']._serialized_end=912
+  _globals['_PROBLEMPLOT']._serialized_start=915
+  _globals['_PROBLEMPLOT']._serialized_end=1186
+  _globals['_PLOTDATA']._serialized_start=1189
+  _globals['_PLOTDATA']._serialized_end=1321
+  _globals['_PLOTDATA_PROBLEMSENTRY']._serialized_start=1252
+  _globals['_PLOTDATA_PROBLEMSENTRY']._serialized_end=1321
+  _globals['_COMPAREREQUEST']._serialized_start=1323
+  _globals['_COMPAREREQUEST']._serialized_end=1377
+  _globals['_PROBLEMCOMPARISON']._serialized_start=1380
+  _globals['_PROBLEMCOMPARISON']._serialized_end=1510
+  _globals['_COMPARISON']._serialized_start=1513
+  _globals['_COMPARISON']._serialized_end=1655
+  _globals['_COMPARISON_PROBLEMSENTRY']._serialized_start=1580
+  _globals['_COMPARISON_PROBLEMSENTRY']._serialized_end=1655
+  _globals['_ARCHIVIST']._serialized_start=1658
+  _globals['_ARCHIVIST']._serialized_end=1982
 # @@protoc_insertion_point(module_scope)

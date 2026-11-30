@@ -18,12 +18,16 @@ from typing import Optional
 
 from . import _shm_protocol as proto
 from .client import (
+    ARCHIVE_FAILED,
     BoundsPenalty,
     DIMENSION_MISMATCH,
     OUT_OF_BOUND_VIOLATION,
     PLUGIN_RUNTIME_ERROR,
+    ProblemInfo,
     UNSUPPORTED_PLUGIN_ID,
     ViolationPenalty,
+    _SLOT_RETRY,
+    _slot_notice,
 )
 
 
@@ -38,25 +42,61 @@ def _open_and_map(path: str, size: int, *, create: bool) -> tuple[mmap.mmap, int
 
 
 class ShmEvalClient:
-    """One Evaluate session over POSIX shared memory.
+    """Evaluation session with the Evaluator over shared memory.
 
-    Mirrors :class:`opteval.EvalClient`'s public surface. ``shm_id`` must match
-    the server's ``evaluator.shm_id`` config value.
+    Same interface as :class:`EvalClient`, for a server started with
+    ``transport: "shm"`` on the same machine. Much faster than gRPC for cheap
+    objectives; the session busy-waits for answers, so it keeps one CPU core
+    busy while the algorithm evaluates.
+
+    Example::
+
+        with oe.ShmEvalClient("sphere") as client:
+            print(client.info.dimension, client.evaluate([0.0] * 10))
+
+    Args:
+        problem_id: Id of the task in the server's problem catalog, e.g.
+            ``"f8"``.
+        eval_id: Experiment id from :func:`create_session`. Empty: the
+            evaluations are not archived.
+        shm_id: The server's ``evaluator.shm_id`` setting.
+        penalty_handler: Value for points outside the domain; defaults to
+            :class:`ViolationPenalty`.
+        connect_timeout: Seconds to wait for the server when opening and
+            closing the session.
+        run_index: Number of this run within its task; the run is stored as
+            ``run_<run_index>`` if that number is free.
+        seed: Random seed used by this run; stored in the run manifest.
+        wait_for_slot: If the server is at its session limit, wait for a free
+            slot instead of failing.
+
+    Attributes:
+        info: :class:`ProblemInfo` of the task, set when the session opens.
     """
 
     def __init__(
         self,
-        plugin_id: str,
+        problem_id: str,
         eval_id: str = "",
         shm_id: str = "opteval_evaluator",
         penalty_handler: Optional[BoundsPenalty] = None,
         connect_timeout: float = 5.0,
+        run_index: Optional[int] = None,
+        seed: Optional[int] = None,
+        wait_for_slot: bool = False,
     ):
-        self.plugin_id = plugin_id
+        self.problem_id = problem_id
         self.eval_id = eval_id
         self.shm_id = shm_id
         self.penalty_handler = penalty_handler or ViolationPenalty()
         self.connect_timeout = connect_timeout
+        # Recorded in the run's manifest; run_index also fixes the run number.
+        self.run_index = run_index
+        self.seed = seed
+        # At the server's session limit: wait for a slot instead of failing.
+        self.wait_for_slot = wait_for_slot
+        self.info: Optional[ProblemInfo] = None
+        self._server_pid: Optional[int] = None
 
         self._session_buf: Optional[mmap.mmap] = None
         self._session_path: Optional[str] = None
@@ -65,7 +105,8 @@ class ShmEvalClient:
 
     # -- session lifecycle ---------------------------------------------------
 
-    def __enter__(self) -> "ShmEvalClient":
+    def _handshake(self):
+        """One session request; returns (status, session_name, error)."""
         connect_path = f"/dev/shm/{self.shm_id}_connect"
         connect_buf, connect_fd = _open_and_map(connect_path, proto.CONNECT_SIZE, create=False)
         try:
@@ -87,11 +128,14 @@ class ShmEvalClient:
                             )
                         time.sleep(0)
 
-                    connect.plugin_id = self.plugin_id.encode("utf-8")[: proto.PLUGIN_ID_LEN - 1]
+                    connect.problem_id = self.problem_id.encode("utf-8")[: proto.PROBLEM_ID_LEN - 1]
                     connect.eval_id = self.eval_id.encode("utf-8")[: proto.EVAL_ID_LEN - 1]
                     connect.session_name = b""
                     connect.session_error = b""
                     connect.session_status = 0
+                    connect.run_index = -1 if self.run_index is None else int(self.run_index)
+                    connect.has_seed = 0 if self.seed is None else 1
+                    connect.seed = 0 if self.seed is None else int(self.seed)
                     connect.client_request = 1
 
                     deadline = time.monotonic() + self.connect_timeout
@@ -118,31 +162,93 @@ class ShmEvalClient:
             connect_buf.close()
             os.close(connect_fd)
 
-        if status != 0 or not session_name:
+        return status, session_name, session_error
+
+    def __enter__(self) -> "ShmEvalClient":
+        """Open the session and read the task description into :attr:`info`.
+
+        Raises:
+            RuntimeError: The server refused the session.
+            TimeoutError: The server did not answer within ``connect_timeout``.
+        """
+        started = time.monotonic()
+        notified = False
+        while True:
+            status, session_name, session_error = self._handshake()
+            if status == proto.SESSION_LIMIT and self.wait_for_slot:
+                notified = _slot_notice(self.problem_id,
+                                        time.monotonic() - started, notified)
+                time.sleep(_SLOT_RETRY)
+                continue
+            break
+        if status != proto.SESSION_OK or not session_name:
             raise RuntimeError(
                 f"SHM evaluator refused session: {session_error or 'unknown error'}"
             )
 
+        # Session regions are named <shm_id>_session_<server pid>_<n>.
+        try:
+            self._server_pid = int(session_name.rsplit("_", 2)[1])
+        except (IndexError, ValueError):
+            self._server_pid = None
+
         self._session_path = f"/dev/shm/{session_name}"
         sess_buf, sess_fd = _open_and_map(self._session_path, proto.SESSION_SIZE, create=False)
-        # Hold a shared lock on the session file for the whole session. The
-        # server probes it with LOCK_EX|LOCK_NB; if this process dies the lock
-        # drops and the server reclaims the session instead of spinning.
         fcntl.flock(sess_fd, fcntl.LOCK_SH)
         self._session_fd = sess_fd
         self._session_buf = sess_buf
         self._session = proto.SessionRegion.from_buffer(sess_buf)
+
+        sess = self._session
+        flags = sess.info_flags
+        self.info = ProblemInfo(
+            problem_id=self.problem_id,
+            plugin=sess.info_plugin.decode("utf-8", errors="replace"),
+            name=sess.info_name.decode("utf-8", errors="replace") or self.problem_id,
+            description=sess.info_description.decode("utf-8", errors="replace"),
+            dimension=int(sess.info_dim),
+            lower=float(sess.info_min_bound),
+            upper=float(sess.info_max_bound),
+            optimum=(float(sess.info_optimum)
+                     if flags & proto.INFO_HAS_OPTIMUM else None),
+            has_gradient=bool(flags & proto.INFO_HAS_GRADIENT),
+        )
         return self
 
+    def _server_alive(self) -> bool:
+        """False once the server process is gone (it cannot answer any more)."""
+        if self._server_pid is None:
+            return True
+        try:
+            with open(f"/proc/{self._server_pid}/stat") as f:
+                # "<pid> (<comm>) <state> ..."; Z = exited, not yet reaped.
+                return f.read().rsplit(")", 1)[1].split()[0] != "Z"
+        except (OSError, IndexError):
+            return False
+
     def __exit__(self, exc_type, exc_val, exc_tb):
+        """Close the session; the run is archived as complete.
+
+        Raises:
+            RuntimeError: The server could not archive the run completely or did
+                not confirm the close.
+        """
+        close_error = None
         if self._session is not None:
             self._session.shutdown = 1
             # Wait (bounded) for the server to flush the run log and ack, so a
             # GetPlotData issued right after this sees a complete run (A9).
             deadline = time.monotonic() + self.connect_timeout
             while (self._session.closed_ack == 0
-                   and time.monotonic() < deadline):
+                   and time.monotonic() < deadline
+                   and self._server_alive()):
                 time.sleep(0)
+            if self._session.closed_ack == 0:
+                close_error = (f"SHM evaluator did not confirm the session close "
+                               f"within {self.connect_timeout}s")
+            elif self._session.close_status != 0:
+                close_error = ("run could not be archived completely; it is "
+                               "stored as incomplete")
         # Drop the ctypes view before closing the underlying buffer.
         self._session = None
         if self._session_buf is not None:
@@ -167,15 +273,29 @@ class ShmEvalClient:
                 pass
             os.close(self._session_fd)
             self._session_fd = None
+        # Don't mask an exception already propagating out of the with-block.
+        if close_error is not None and exc_type is None:
+            raise RuntimeError(close_error)
 
     # -- one evaluation ------------------------------------------------------
 
     def evaluate(self, vector, gradient: bool = False):
-        """Evaluate one point; see :meth:`opteval.EvalClient.evaluate`.
+        """Evaluate the objective at one point; see :meth:`EvalClient.evaluate`.
 
-        With ``gradient=True`` returns ``(value, grad)`` where ``grad`` is the
-        gradient list, or ``None`` when unavailable (plugin exposes none, or
-        the point was out of bounds).
+        Args:
+            vector: The point, as a list or NumPy array of length
+                ``info.dimension``.
+            gradient: Also return the gradient of the objective at the point.
+
+        Returns:
+            The objective value (or the penalty for a point outside the domain);
+            with ``gradient=True`` a tuple ``(value, grad)``.
+
+        Raises:
+            ValueError: The point has the wrong dimension or more than 4096
+                coordinates.
+            RuntimeError: The session was aborted (archiving failed, the server
+                shut down or disappeared).
         """
         if hasattr(vector, "tolist"):
             vector = vector.tolist()
@@ -197,28 +317,42 @@ class ShmEvalClient:
                 sess.values[i] = float(x)
         sess.request_ready = 1
 
-        # Spin until the server publishes a response.
+        # Spin until the server publishes a response. A server that ends the
+        # session instead (shutdown) sets closed_ack without answering.
+        spins = 0
         while sess.response_ready == 0:
-            pass
+            if sess.closed_ack:
+                raise RuntimeError("SHM evaluator closed the session (server "
+                                   "shutting down); run stored as incomplete")
+            # A killed server cannot set any flag; look for the process itself
+            # every few milliseconds of waiting.
+            spins += 1
+            if spins & 0xFFFF == 0 and not self._server_alive():
+                raise RuntimeError("SHM evaluator process is gone; the run "
+                                   "is not stored as complete")
 
         status = sess.status
         value = sess.value
         grad = list(sess.gradient[:n]) if (gradient and sess.has_gradient) else None
         sess.response_ready = 0
 
+        if status & ARCHIVE_FAILED:
+            raise RuntimeError("archivist logging failed: session aborted, "
+                               "run stored as incomplete")
         if status & DIMENSION_MISMATCH:
             raise ValueError("Dimension mismatch")
         if status & UNSUPPORTED_PLUGIN_ID:
-            raise ValueError(f"Unsupported plugin id: {self.plugin_id}")
+            raise ValueError(f"Unsupported problem id: {self.problem_id}")
         if status & PLUGIN_RUNTIME_ERROR:
             raise RuntimeError("Plugin runtime error")
         if status & OUT_OF_BOUND_VIOLATION:
             # On OOB the server fills `violation[:dim]` with the per-coordinate
-            # distance outside the box (all zeros if the plugin has no bounds).
+            # distance outside the box.
             violation = list(sess.violation[:n])
             penalty = self.penalty_handler(vector, violation)
             return (penalty, None) if gradient else penalty
         return (value, grad) if gradient else value
 
     def __call__(self, vector, gradient: bool = False):
+        """Same as :meth:`evaluate`, so the session can be passed as an objective."""
         return self.evaluate(vector, gradient=gradient)

@@ -56,6 +56,11 @@ class ArchivistStub(object):
                 request_serializer=archivist__pb2.ListSessionsRequest.SerializeToString,
                 response_deserializer=archivist__pb2.SessionList.FromString,
                 _registered_method=True)
+        self.CompareSessions = channel.unary_unary(
+                '/optEval.Archivist/CompareSessions',
+                request_serializer=archivist__pb2.CompareRequest.SerializeToString,
+                response_deserializer=archivist__pb2.Comparison.FromString,
+                _registered_method=True)
 
 
 class ArchivistServicer(object):
@@ -73,7 +78,7 @@ class ArchivistServicer(object):
         raise NotImplementedError('Method not implemented!')
 
     def LogEvaluations(self, request_iterator, context):
-        """Session ids (eval-id, plugin-id) travel in client metadata.
+        """Session ids (eval-id, problem-id) travel in client metadata.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -89,6 +94,14 @@ class ArchivistServicer(object):
         """List stored sessions (one per results/<eval_id>/ directory) and the
         plugins each holds, so a viewer can populate an eval-id checklist
         without scanning the filesystem itself.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def CompareSessions(self, request, context):
+        """Compare two sessions problem by problem with a two-sided Mann-Whitney U
+        test on the final result of each complete run.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -116,6 +129,11 @@ def add_ArchivistServicer_to_server(servicer, server):
                     servicer.ListSessions,
                     request_deserializer=archivist__pb2.ListSessionsRequest.FromString,
                     response_serializer=archivist__pb2.SessionList.SerializeToString,
+            ),
+            'CompareSessions': grpc.unary_unary_rpc_method_handler(
+                    servicer.CompareSessions,
+                    request_deserializer=archivist__pb2.CompareRequest.FromString,
+                    response_serializer=archivist__pb2.Comparison.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -228,6 +246,33 @@ class Archivist(object):
             '/optEval.Archivist/ListSessions',
             archivist__pb2.ListSessionsRequest.SerializeToString,
             archivist__pb2.SessionList.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def CompareSessions(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/optEval.Archivist/CompareSessions',
+            archivist__pb2.CompareRequest.SerializeToString,
+            archivist__pb2.Comparison.FromString,
             options,
             channel_credentials,
             insecure,
